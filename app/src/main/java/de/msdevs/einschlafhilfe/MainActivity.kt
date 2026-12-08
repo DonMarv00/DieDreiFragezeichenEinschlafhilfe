@@ -17,6 +17,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -50,6 +51,11 @@ class MainActivity : AppCompatActivity() {
     private var isCollapsed: Boolean = false
 
     private var headerFullHeight: Int = 0
+
+    // Querformat (res/layout-land) hat kein AppBarLayout -> daran erkennen wir das Layout
+    private val isLandscapeLayout get() = binding.appBarLayout == null
+    private lateinit var toolbarBg: android.graphics.drawable.ColorDrawable
+    private lateinit var statusBg: android.graphics.drawable.ColorDrawable
     /*
        Copyright 2017 - 2026 by Marvin Stelter
      */
@@ -147,7 +153,8 @@ class MainActivity : AppCompatActivity() {
         binding.progressInitial.visibility =
             if (loading) android.view.View.VISIBLE else android.view.View.GONE
         val contentVis = if (loading) android.view.View.INVISIBLE else android.view.View.VISIBLE
-        binding.appBarLayout.visibility = contentVis
+        binding.appBarLayout?.visibility = contentVis
+        if (isLandscapeLayout) binding.coverImage.visibility = contentVis
         binding.nestedScrollView.visibility = contentVis
     }
 
@@ -216,6 +223,7 @@ class MainActivity : AppCompatActivity() {
         binding.headerInfo.updateLayoutParams { height = ViewGroup.LayoutParams.WRAP_CONTENT }
         binding.headerInfo.post {
             headerFullHeight = binding.headerInfo.height
+            if (isLandscapeLayout) updateLandscapeCollapse(binding.nestedScrollView.scrollY)
         }
         buildLinks(ep)
     }
@@ -311,7 +319,13 @@ class MainActivity : AppCompatActivity() {
     private val displayBreite get() = resources.displayMetrics.widthPixels
 
     private fun setupCoverInsets() {
-        binding.appBarLayout.updateLayoutParams { height = displayBreite }
+        if (isLandscapeLayout) {
+            setupLandscapeInsets()
+            return
+        }
+        // ---- Hochformat: unverändert ----
+        val appBarLayout = binding.appBarLayout!!
+        appBarLayout.updateLayoutParams { height = displayBreite }
         binding.coverImage.updateLayoutParams {
             width = displayBreite
             height = displayBreite
@@ -319,8 +333,8 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val statusBarHeight = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
             binding.statusBarPlaceholder.updateLayoutParams { height = statusBarHeight }
-            binding.appBarLayout.updatePadding(top = statusBarHeight)
-            binding.appBarLayout.updateLayoutParams { height = displayBreite }
+            appBarLayout.updatePadding(top = statusBarHeight)
+            appBarLayout.updateLayoutParams { height = displayBreite }
             (binding.coverImage.layoutParams as ViewGroup.MarginLayoutParams).apply {
                 topMargin = -statusBarHeight
                 binding.coverImage.layoutParams = this
@@ -329,15 +343,50 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Querformat: Statusbar-Höhe, seitliche Navigationsleiste/Notch, Inhalt unter der Toolbar starten. */
+    private fun setupLandscapeInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { root, insets ->
+            val statusBarHeight = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            val seiten = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            binding.statusBarPlaceholder.updateLayoutParams { height = statusBarHeight }
+            // Nur rechts einrücken (Navigationsleiste/Notch auf der Inhaltsseite).
+            // Links bleibt 0 -> das Cover geht bis an den Rand, auch unter die Kamera.
+            root.updatePadding(left = 0, right = seiten.right)
+            // Inhalt startet direkt unter der Statusleiste – keine leere Toolbar-Zeile mehr
+            binding.nestedScrollView.updatePadding(top = statusBarHeight)
+            insets
+        }
+    }
+
     private fun setupCollapsingFade() {
-        val scrimColor = ContextCompat.getColor(this, R.color.colorPrimary)
-        val scrimColorDark = ContextCompat.getColor(this, R.color.colorPrimaryDark)
-        val toolbarBg = scrimColor.toDrawable().apply { alpha = 0 }
+        // Querformat: Toolbar + Statusleiste schwarz, Hochformat wie bisher
+        val scrimColor = if (isLandscapeLayout) android.graphics.Color.BLACK
+        else ContextCompat.getColor(this, R.color.colorPrimary)
+        val scrimColorDark = if (isLandscapeLayout) android.graphics.Color.BLACK
+        else ContextCompat.getColor(this, R.color.colorPrimaryDark)
+        toolbarBg = scrimColor.toDrawable().apply { alpha = 0 }
         toolbar.background = toolbarBg
-        val statusBg = scrimColorDark.toDrawable().apply { alpha = 0 }
+        statusBg = scrimColorDark.toDrawable().apply { alpha = 0 }
         binding.statusBarPlaceholder.background = statusBg
 
-        binding.appBarLayout.addOnOffsetChangedListener(
+        if (isLandscapeLayout) {
+            // Querformat: Toolbar ist anfangs unsichtbar (und lässt Touches durch),
+            // sie blendet erst ein, wenn header_info weggescrollt ist.
+            toolbarBg.alpha = 255
+            toolbar.alpha = 0f
+            toolbar.visibility = View.INVISIBLE
+            binding.nestedScrollView.setOnScrollChangeListener(
+                NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
+                    updateLandscapeCollapse(scrollY)
+                }
+            )
+            return
+        }
+
+        // ---- Hochformat: unverändert ----
+        binding.appBarLayout!!.addOnOffsetChangedListener(
             com.google.android.material.appbar.AppBarLayout.OnOffsetChangedListener { appBar, verticalOffset ->
                 val range = appBar.totalScrollRange
                 if (range == 0) return@OnOffsetChangedListener
@@ -363,6 +412,28 @@ class MainActivity : AppCompatActivity() {
                 playMenuItem?.isVisible = playAvailable && isCollapsed
             }
         )
+    }
+
+    /**
+     * Querformat: f = wie weit header_info unter die Statusleiste gescrollt ist
+     * (0 = ganz sichtbar, 1 = ganz weg). Der Header blendet über den ganzen Weg aus,
+     * die Toolbar (Titel + Play) blendet in der zweiten Hälfte ein und ersetzt ihn.
+     */
+    private fun updateLandscapeCollapse(scrollY: Int) {
+        val header = binding.headerInfo
+        if (header.height == 0) return
+        val start = (binding.contentContainer.top + header.top - binding.nestedScrollView.paddingTop).toFloat()
+        val f = ((scrollY - start) / header.height).coerceIn(0f, 1f)
+        val tf = ((f - 0.5f) / 0.5f).coerceIn(0f, 1f)
+
+        header.alpha = 1f - f
+        statusBg.alpha = (tf * 255).toInt()
+        toolbar.alpha = tf
+        toolbar.visibility = if (tf > 0f) View.VISIBLE else View.INVISIBLE
+
+        isCollapsed = tf > 0f
+        toolbar.title = if (isCollapsed) collapsedTitle else ""
+        playMenuItem?.isVisible = playAvailable && isCollapsed
     }
 
     private fun setupFabInsets() {

@@ -304,7 +304,10 @@
         android:layout_margin="10dp"
         android:text="@string/fab_folge_auswaehlen"
         android:backgroundTint="@color/colorPrimary"
-        app:icon="@drawable/ic_refresh" />
+        app:icon="@drawable/ic_refresh"
+        app:iconTint="@color/white"
+        android:textColor="@color/white"
+        app:layout_behavior="de.msdevs.einschlafhilfe.behavior.HideOnScrollBehavior" />
 
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/fab_filter"
@@ -314,8 +317,11 @@
         android:layout_marginEnd="10dp"
         android:layout_marginBottom="76dp"
         android:text="@string/fab_filter"
+        app:iconTint="@color/white"
+        android:textColor="@color/white"
         android:backgroundTint="@color/colorPrimary"
-        app:icon="@drawable/ic_filter" />
+        app:icon="@drawable/ic_filter"
+        app:layout_behavior="de.msdevs.einschlafhilfe.behavior.HideOnScrollBehavior" />
 
     <com.google.android.material.progressindicator.CircularProgressIndicator
         android:id="@+id/progress_initial"
