@@ -63,6 +63,7 @@ dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.2.2")
     implementation("com.google.android.material:material:1.14.0")
     implementation("com.github.bumptech.glide:glide:5.0.10")
+    implementation("com.google.android.play:review-ktx:2.0.2")
     annotationProcessor("com.github.bumptech.glide:compiler:5.0.10")
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")

@@ -18,7 +18,9 @@ import androidx.core.net.toUri
 import de.msdevs.einschlafhilfe.utils.CustomTab
 import de.msdevs.einschlafhilfe.utils.EdgeToEdgeHelper
 import android.content.ClipData
+import android.util.Log
 import android.widget.Toast
+import com.google.android.play.core.review.ReviewManagerFactory
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -78,17 +80,36 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
 
+            findPreference<Preference>("pref_rate_app")?.setOnPreferenceClickListener {
+                launchReview()
+                true
+            }
+
+            findPreference<Preference>("pref_suggest_idea")?.setOnPreferenceClickListener {
+                CustomTab().openCustomTab(
+                    requireActivity(),
+                    "https://citroncode.com/feedback.php?app=7&type=1&lang=de"
+                )
+                true
+            }
+
+            findPreference<Preference>("pref_report_bug")?.setOnPreferenceClickListener {
+                CustomTab().openCustomTab(
+                    requireActivity(),
+                    "https://citroncode.com/feedback.php?app=7&type=0&lang=de"
+                )
+                true
+            }
+
             findPreference<Preference>("anonymous_statistics")?.setOnPreferenceClickListener {
                 AnonymousStatisticsDialog.show(requireContext())
                 true
             }
 
             findPreference<Preference>("datasource")?.setOnPreferenceClickListener {
-                startActivity(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        "https://creativecommons.org/licenses/by/4.0/legalcode.de".toUri()
-                    )
+                CustomTab().openCustomTab(
+                    requireActivity(),
+                    "https://creativecommons.org/licenses/by/4.0/legalcode.de"
                 )
                 true
             }
@@ -142,6 +163,28 @@ class SettingsActivity : AppCompatActivity() {
                 Toast.makeText(requireContext(), R.string.no_mail_app, Toast.LENGTH_LONG).show()
             }
         }
+        private fun launchReview() {
+            try {
+                val manager = ReviewManagerFactory.create(requireContext())
+                manager.requestReviewFlow().addOnCompleteListener { request ->
+                    if (request.isSuccessful) {
+                        val reviewInfo = request.result
+                        manager.launchReviewFlow(requireActivity(), reviewInfo)
+                            .addOnFailureListener { e ->
+                                Log.e("SettingsFragment", "In-app review request failed, reason=$e")
+                            }
+                            .addOnCompleteListener {
+                                Toast.makeText(requireContext(),R.string.review_thanks_message,Toast.LENGTH_SHORT).show()
+                            }
+                    } else {
+                        Log.e("SettingsFragment", "In-app review request failed, reason=${request.exception}")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("SettingsFragment", "Error: $e")
+            }
+        }
+
     }
 
     private fun setupStatusBarForAndroid() {

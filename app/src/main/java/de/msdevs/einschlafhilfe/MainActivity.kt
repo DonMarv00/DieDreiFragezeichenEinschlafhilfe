@@ -139,15 +139,15 @@ class MainActivity : AppCompatActivity() {
                 setLoading(true)
             }
 
+            var offline = false
             if (repo.needsSync()) {
                 try {
                     repo.sync()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    setLoading(false)
-                    showNoInternet()
-                    return@launch
+                    // Kein Netz: mit den gespeicherten Daten weitermachen, falls vorhanden
+                    offline = true
                 }
             }
 
@@ -156,8 +156,15 @@ class MainActivity : AppCompatActivity() {
                 preloadCovers()
             }
 
-            showCurrent()
+            val ep = repo.current()
             setLoading(false)
+
+            if (ep == null) {
+                // Nichts gespeichert und kein Netz -> erst jetzt den Dialog zeigen
+                if (offline) showNoInternet()
+                return@launch
+            }
+            bind(ep)
         }
     }
 

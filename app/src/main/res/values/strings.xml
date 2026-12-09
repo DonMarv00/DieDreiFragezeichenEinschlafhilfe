@@ -89,4 +89,6 @@
     <string name="pref_report_bug_summary">Etwas funktioniert nicht? Sag uns Bescheid</string>
     <string name="pref_suggest_idea_title">Verbesserung vorschlagen</string>
     <string name="pref_suggest_idea_summary">Teile deine Ideen und Anregungen mit uns</string>
+
+    <string name="review_thanks_message">Danke, dass du dir die Zeit für eine Bewertung genommen hast — das hilft uns sehr.</string>
 </resources>
