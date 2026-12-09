@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.IOException
 
 
 class ApiClient(
@@ -39,7 +40,11 @@ class ApiClient(
         Kategorie.KURZGESCHICHTEN to "kurzgeschichten"
     )
 
-    /** Lädt alle Endpoints und gibt alle Folgen als Episode-Liste zurück. */
+    /**
+     * Lädt alle Endpoints und gibt alle Folgen als Episode-Liste zurück.
+     * Wirft, sobald EIN Endpoint fehlschlägt – sync() behält dann die alten Daten,
+     * statt eine Kategorie still zu löschen.
+     */
     suspend fun fetchAll(): List<Episode> = withContext(Dispatchers.IO) {
         val result = mutableListOf<Episode>()
         for ((path, kategorie) in endpoints) {
@@ -54,19 +59,24 @@ class ApiClient(
             .build()
 
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return emptyList()
-            val body = response.body()?.string() ?: return emptyList()
+            // Fehler NICHT als leere Liste schlucken (sonst fehlt die Kategorie bis zum nächsten Sync)
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code} bei /$path")
+            val body = response.body.string()
+            if (body.isBlank()) throw IOException("Leere Antwort bei /$path")
 
             // 1) Ganzes Response-Objekt als JsonElement
             val root = json.parseToJsonElement(body).jsonObject
-            val key = responseKey[kategorie] ?: return emptyList()
-            val array = root[key] as? JsonArray ?: return emptyList()
+            val key = responseKey.getValue(kategorie)
+            val array = root[key] as? JsonArray ?: throw IOException("Feld '$key' fehlt bei /$path")
 
-            // 2) Pro Folge: rohes Objekt behalten + typisiert deserialisieren
+            // 2) Pro Folge: rohes Objekt behalten + typisiert deserialisieren.
+            //    Eine einzelne kaputte Folge wird übersprungen, statt den ganzen Sync zu blockieren.
             return array.mapNotNull { element ->
                 val obj = element as? JsonObject ?: return@mapNotNull null
-                val raw = obj.toString()                       // die einzelne Folgen-JSON
-                val dto = json.decodeFromJsonElement(ApiEpisode.serializer(), obj)
+                val raw = obj.toString()
+                val dto = runCatching {
+                    json.decodeFromJsonElement(ApiEpisode.serializer(), obj)
+                }.getOrNull() ?: return@mapNotNull null
                 dto.toEpisode(kategorie, raw)
             }
         }

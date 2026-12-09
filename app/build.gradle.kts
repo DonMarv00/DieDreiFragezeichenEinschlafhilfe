@@ -3,8 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    id("org.jetbrains.kotlin.plugin.serialization")
     id("com.mikepenz.aboutlibraries.plugin")
-    kotlin("plugin.serialization") version "2.4.10"
 }
 
 android {
@@ -67,8 +67,7 @@ dependencies {
     annotationProcessor("com.github.bumptech.glide:compiler:5.0.10")
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
-    implementation("ru.gildor.coroutines:kotlin-coroutines-okhttp:1.0")
-    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.10")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
 
     implementation("androidx.activity:activity-ktx:1.13.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

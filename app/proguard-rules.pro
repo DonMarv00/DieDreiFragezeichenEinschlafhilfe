@@ -36,8 +36,3 @@
 -keepclassmembers class **$$serializer {
     *** descriptor;
 }
-
-# --- OkHttp / Okio: nur Warnungen unterdrücken ---
--dontwarn okhttp3.**
--dontwarn okio.**
--dontwarn org.conscrypt.**

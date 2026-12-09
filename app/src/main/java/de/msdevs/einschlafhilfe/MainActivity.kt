@@ -43,6 +43,7 @@ import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
+import de.msdevs.einschlafhilfe.utils.CustomTab
 import kotlin.coroutines.cancellation.CancellationException
 
 class MainActivity : AppCompatActivity() {
@@ -66,7 +67,7 @@ class MainActivity : AppCompatActivity() {
 
     private var coverShowsArtwork: Boolean? = null
     private var coverHoehe = 0
-
+    private var nextJob: kotlinx.coroutines.Job? = null
     private val filterLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
@@ -110,7 +111,8 @@ class MainActivity : AppCompatActivity() {
             filterLauncher.launch(Intent(this, FilterActivity::class.java))
         }
         binding.fabReload.setOnClickListener {
-            lifecycleScope.launch {
+            if (nextJob?.isActive == true) return@setOnClickListener
+            nextJob = lifecycleScope.launch {
                 val next = repo.next()
                 preloadCovers()
                 if (next != null) bind(next)
@@ -122,7 +124,7 @@ class MainActivity : AppCompatActivity() {
         startupFlow()
 
         AnonymousStatisticsDialog.showIfNeeded(this)
-        if (AnonymousStatisticsDialog.isEnabled(this)) {
+        if (savedInstanceState == null && AnonymousStatisticsDialog.isEnabled(this)) {
             sendAnalyticsCall()
         }
     }
@@ -164,7 +166,7 @@ class MainActivity : AppCompatActivity() {
                 if (offline) showNoInternet()
                 return@launch
             }
-            bind(ep)
+            if (ep.id != currentEpisode?.id) bind(ep)
         }
     }
 
@@ -179,7 +181,7 @@ class MainActivity : AppCompatActivity() {
 
     private suspend fun showCurrent() {
         val ep = repo.current() ?: return
-        bind(ep)
+        if (ep.id != currentEpisode?.id) bind(ep)
     }
 
     private suspend fun preloadCovers() {
@@ -257,7 +259,11 @@ class MainActivity : AppCompatActivity() {
             ep.deezerUrl?.let { add(getString(R.string.provider_deezer) to it) }
         }
         binding.recyclerLinks.adapter = LinkAdapter(links) { url ->
-            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+            if (url == ep.dreifragezeichenUrl) {
+                CustomTab().openCustomTab(this, url)
+            } else {
+                openUrl(url)
+            }
         }
     }
 
