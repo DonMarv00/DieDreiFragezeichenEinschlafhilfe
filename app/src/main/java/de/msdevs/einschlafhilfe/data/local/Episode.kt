@@ -21,7 +21,7 @@ data class Episode(
     val jahr: Int?,            // aus veröffentlichungsdatum
     val dauerMs: Long,
     val coverUrl: String?,
-
+    val artwork: String?,
     // Streaming-Links (für den Play-Intent später)
     val dreifragezeichenUrl: String? = null,
     val spotifyUrl: String? = null,

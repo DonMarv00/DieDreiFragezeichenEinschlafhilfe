@@ -18,6 +18,7 @@ import de.msdevs.einschlafhilfe.domain.FilterPresets
 import de.msdevs.einschlafhilfe.prefs.PrefsManager
 import de.msdevs.einschlafhilfe.databinding.ActivityFilterBinding
 import de.msdevs.einschlafhilfe.models.FilterItem
+import de.msdevs.einschlafhilfe.utils.EdgeToEdgeHelper
 
 class FilterActivity : AppCompatActivity() {
 
@@ -39,17 +40,6 @@ class FilterActivity : AppCompatActivity() {
         prefs = PrefsManager(this)
 
         binding.toolbar.setNavigationOnClickListener { finish() }
-
-        ViewCompat.setOnApplyWindowInsetsListener(binding.appBarLayout) { v, insets ->
-            val top = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top
-            v.updatePadding(top = top)
-            insets
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(binding.recyclerFilter) { v, insets ->
-            val bottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
-            v.updatePadding(bottom = bottom)
-            insets
-        }
 
         binding.recyclerFilter.layoutManager = LinearLayoutManager(this)
         binding.recyclerFilter.adapter = FilterAdapter(buildFilterItems()) { entry ->
@@ -93,31 +83,12 @@ class FilterActivity : AppCompatActivity() {
     }
     private fun setupStatusBarForAndroid() {
         val parentView = findViewById<RelativeLayout>(R.id.rl_filter)
-        val placeHolder: View = parentView.findViewById(R.id.android15statusBarPlaceHolder_filter)
-        placeHolder.visibility = View.VISIBLE
-
-        // Immer Dark Mode → keine hellen StatusBar-Icons
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-        }
-
-        ViewCompat.setOnApplyWindowInsetsListener(parentView) { v, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or
-                        WindowInsetsCompat.Type.displayCutout()
-            )
-            placeHolder.updateLayoutParams {
-                height = bars.top
-            }
-
-            v.updatePadding(
-                left = bars.left,
-                right = bars.right,
-                bottom = bars.bottom
-            )
-
-            WindowInsetsCompat.CONSUMED
-        }
+        EdgeToEdgeHelper.applyToolbarScreen(
+            root = parentView,
+            placeholder = parentView.findViewById(R.id.android15statusBarPlaceHolder_filter),
+            toolbar = binding.toolbar,
+            content = binding.recyclerFilter
+        )
     }
     override fun onCreateOptionsMenu(menu: android.view.Menu): Boolean {
         menuInflater.inflate(R.menu.menu_filter, menu)
@@ -130,5 +101,9 @@ class FilterActivity : AppCompatActivity() {
             return true
         }
         return super.onOptionsItemSelected(item)
+    }
+    override fun onResume() {
+        super.onResume()
+        ViewCompat.requestApplyInsets(binding.root)
     }
 }

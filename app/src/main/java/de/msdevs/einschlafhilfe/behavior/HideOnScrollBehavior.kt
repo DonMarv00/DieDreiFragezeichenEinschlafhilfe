@@ -8,6 +8,7 @@ import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.ViewCompat
+import androidx.preference.PreferenceManager
 
 /**
  * Schiebt die View beim Runterscrollen aus dem Bild und beim Hochscrollen wieder rein.
@@ -28,7 +29,14 @@ class HideOnScrollBehavior(context: Context, attrs: AttributeSet?) :
         target: View,
         axes: Int,
         type: Int
-    ): Boolean = axes and ViewCompat.SCROLL_AXIS_VERTICAL != 0
+    ): Boolean {
+        val enabled = isEnabled(child.context)
+        if (!enabled) {
+            slideUp(child)
+            return false
+        }
+        return axes and ViewCompat.SCROLL_AXIS_VERTICAL != 0
+    }
 
     override fun onNestedPreScroll(
         coordinatorLayout: CoordinatorLayout,
@@ -67,5 +75,12 @@ class HideOnScrollBehavior(context: Context, attrs: AttributeSet?) :
             .setInterpolator(DecelerateInterpolator())
             .setDuration(225)
             .start()
+    }
+
+    companion object {
+        const val PREF_KEY = "fab_hide_on_scroll"
+
+        fun isEnabled(context: Context): Boolean =
+            PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF_KEY, true)
     }
 }

@@ -1,17 +1,13 @@
 package de.msdevs.einschlafhilfe
 
+import android.content.ActivityNotFoundException
+import android.content.ClipboardManager
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.view.View
 import android.widget.RelativeLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
@@ -19,6 +15,10 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import de.msdevs.einschlafhilfe.databinding.ActivitySettingsBinding
 import de.msdevs.einschlafhilfe.dialog.AnonymousStatisticsDialog
 import androidx.core.net.toUri
+import de.msdevs.einschlafhilfe.utils.CustomTab
+import de.msdevs.einschlafhilfe.utils.EdgeToEdgeHelper
+import android.content.ClipData
+import android.widget.Toast
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -39,16 +39,7 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.toolbar.setNavigationOnClickListener { finish() }
 
-        ViewCompat.setOnApplyWindowInsetsListener(binding.appBarLayout) { v, insets ->
-            val top = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top
-            v.updatePadding(top = top)
-            insets
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(binding.settingsContainer) { v, insets ->
-            val bottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
-            v.updatePadding(bottom = bottom)
-            insets
-        }
+
 
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
@@ -75,22 +66,14 @@ class SettingsActivity : AppCompatActivity() {
             }
 
             findPreference<Preference>("contact")?.setOnPreferenceClickListener {
-                val intent = Intent(Intent.ACTION_SENDTO).apply {
-                    data = Uri.parse("mailto:")
-                    putExtra(Intent.EXTRA_EMAIL, arrayOf("contact@citroncode.com"))
-                    putExtra(Intent.EXTRA_SUBJECT, "Kontaktanfrage: DDF Folgenauswahl")
-                    putExtra(Intent.EXTRA_TEXT, "Deine Nachricht hier...")
-                }
-                startActivity(intent)
+                openMail()
                 true
             }
 
             findPreference<Preference>("privacy")?.setOnPreferenceClickListener {
-                startActivity(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        "https://citroncode.com/index.php?app=ddf-einschlafhilfe&privacy=1".toUri()
-                    )
+                CustomTab().openCustomTab(
+                    requireActivity(),
+                    "https://citroncode.com/index.php?app=ddf-einschlafhilfe&privacy=1"
                 )
                 true
             }
@@ -107,6 +90,11 @@ class SettingsActivity : AppCompatActivity() {
                         "https://creativecommons.org/licenses/by/4.0/legalcode.de".toUri()
                     )
                 )
+                true
+            }
+            findPreference<Preference>(EdgeToEdgeHelper.PREF_IGNORE_CUTOUT)?.setOnPreferenceChangeListener { _, _ ->
+                // Wert wird erst nach diesem Listener gespeichert -> Layout einen Moment später neu berechnen
+                view?.post { activity?.window?.decorView?.let { ViewCompat.requestApplyInsets(it) } }
                 true
             }
         }
@@ -137,34 +125,32 @@ class SettingsActivity : AppCompatActivity() {
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
         }
+        private fun openMail() {
+            val adresse = "contact@citroncode.com"
+            val intent = Intent(Intent.ACTION_SENDTO).apply {
+                data = "mailto:".toUri()
+                putExtra(Intent.EXTRA_EMAIL, arrayOf(adresse))
+                putExtra(Intent.EXTRA_SUBJECT, "Kontaktanfrage: DDF Folgenauswahl")
+                putExtra(Intent.EXTRA_TEXT, "Deine Nachricht hier...")
+            }
+            try {
+                startActivity(intent)
+            } catch (e: ActivityNotFoundException) {
+                // Keine Mail-App -> Adresse kopieren, damit man sie woanders nutzen kann
+                val clipboard = requireContext().getSystemService(ClipboardManager::class.java)
+                clipboard.setPrimaryClip(ClipData.newPlainText("E-Mail", adresse))
+                Toast.makeText(requireContext(), R.string.no_mail_app, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun setupStatusBarForAndroid() {
         val parentView = findViewById<RelativeLayout>(R.id.rl_settings)
-        val placeHolder: View = parentView.findViewById(R.id.android15statusBarPlaceHolder_settings)
-        placeHolder.visibility = View.VISIBLE
-
-        // Immer Dark Mode → keine hellen StatusBar-Icons
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-        }
-
-        ViewCompat.setOnApplyWindowInsetsListener(parentView) { v, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or
-                        WindowInsetsCompat.Type.displayCutout()
-            )
-            placeHolder.updateLayoutParams {
-                height = bars.top
-            }
-
-            v.updatePadding(
-                left = bars.left,
-                right = bars.right,
-                bottom = bars.bottom
-            )
-
-            WindowInsetsCompat.CONSUMED
-        }
+        EdgeToEdgeHelper.applyToolbarScreen(
+            root = parentView,
+            placeholder = parentView.findViewById(R.id.android15statusBarPlaceHolder_settings),
+            toolbar = binding.toolbar,
+            content = binding.settingsContainer
+        )
     }
 }

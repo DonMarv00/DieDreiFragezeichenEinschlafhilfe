@@ -38,6 +38,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+import android.graphics.drawable.Drawable
+import com.bumptech.glide.load.DataSource
+import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.target.Target
+import kotlin.coroutines.cancellation.CancellationException
+
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
@@ -56,9 +63,9 @@ class MainActivity : AppCompatActivity() {
     private val isLandscapeLayout get() = binding.appBarLayout == null
     private lateinit var toolbarBg: android.graphics.drawable.ColorDrawable
     private lateinit var statusBg: android.graphics.drawable.ColorDrawable
-    /*
-       Copyright 2017 - 2026 by Marvin Stelter
-     */
+
+    private var coverShowsArtwork: Boolean? = null
+    private var coverHoehe = 0
 
     private val filterLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -71,6 +78,9 @@ class MainActivity : AppCompatActivity() {
             showCurrent()
         }
     }
+    /*
+     Copyright 2017 - 2026 by Marvin Stelter
+    */
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -132,6 +142,8 @@ class MainActivity : AppCompatActivity() {
             if (repo.needsSync()) {
                 try {
                     repo.sync()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     setLoading(false)
                     showNoInternet()
@@ -151,8 +163,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun setLoading(loading: Boolean) {
         binding.progressInitial.visibility =
-            if (loading) android.view.View.VISIBLE else android.view.View.GONE
-        val contentVis = if (loading) android.view.View.INVISIBLE else android.view.View.VISIBLE
+            if (loading) View.VISIBLE else View.GONE
+        val contentVis = if (loading)View.INVISIBLE else View.VISIBLE
         binding.appBarLayout?.visibility = contentVis
         if (isLandscapeLayout) binding.coverImage.visibility = contentVis
         binding.nestedScrollView.visibility = contentVis
@@ -164,7 +176,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private suspend fun preloadCovers() {
-        val urls = repo.vorratCoverUrls()
+        val urls = repo.vorratCoverUrls(useArtwork())
         withContext(Dispatchers.Main) {
             urls.forEach { Glide.with(this@MainActivity).load(it).preload() }
         }
@@ -213,7 +225,7 @@ class MainActivity : AppCompatActivity() {
         binding.textInfoAutor.text = ep.autor ?: getString(R.string.value_none)
         binding.textSkriptautor.text = ep.skriptautor ?: getString(R.string.value_none)
 
-        Glide.with(this).load(ep.coverUrl).into(binding.coverImage)
+        loadCover(ep)
 
         val details = EpisodeDetails.parse(ep)
         binding.recyclerKapitel.adapter = KapitelAdapter(details.kapitel ?: emptyList())
@@ -325,16 +337,17 @@ class MainActivity : AppCompatActivity() {
         }
         // ---- Hochformat: unverändert ----
         val appBarLayout = binding.appBarLayout!!
-        appBarLayout.updateLayoutParams { height = displayBreite }
+        coverHoehe = displayBreite
+        appBarLayout.updateLayoutParams { height = coverHoehe }      // vorher displayBreite
         binding.coverImage.updateLayoutParams {
-            width = displayBreite
-            height = displayBreite
+            width = displayBreite                                     // Breite bleibt!
+            height = coverHoehe                                       // vorher displayBreite
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val statusBarHeight = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
             binding.statusBarPlaceholder.updateLayoutParams { height = statusBarHeight }
             appBarLayout.updatePadding(top = statusBarHeight)
-            appBarLayout.updateLayoutParams { height = displayBreite }
+            appBarLayout.updateLayoutParams { height = coverHoehe }      // vorher displayBreite
             (binding.coverImage.layoutParams as ViewGroup.MarginLayoutParams).apply {
                 topMargin = -statusBarHeight
                 binding.coverImage.layoutParams = this
@@ -457,5 +470,70 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             Log.e("MainActivity", "Critical error in sendAnalyticsCall: " + e.message)
         }
+    }
+    private fun useArtwork(): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(this)
+            .getBoolean(PREF_SHOW_ARTWORK, false)
+
+    private fun loadCover(ep: Episode) {
+        val artwork = useArtwork()
+        coverShowsArtwork = artwork
+        val url = if (artwork) ep.artwork ?: ep.coverUrl else ep.coverUrl
+
+        // Nur Artworks im Hochformat bekommen ihre echte Höhe, Cover bleiben quadratisch
+        val anpassen = artwork && ep.artwork != null && !isLandscapeLayout
+        if (!anpassen) setCoverHoehe(displayBreite)
+
+        Glide.with(this)
+            .load(url)
+            .error(Glide.with(this).load(ep.coverUrl))
+            .listener(object : RequestListener<Drawable> {
+                override fun onLoadFailed(
+                    e: GlideException?, model: Any?,
+                    target: Target<Drawable>, isFirstResource: Boolean
+                ): Boolean {
+                    // Artwork nicht ladbar -> Fallback aufs Cover -> wieder quadratisch
+                    if (anpassen) setCoverHoehe(displayBreite)
+                    return false
+                }
+
+                override fun onResourceReady(
+                    resource: Drawable, model: Any, target: Target<Drawable>?,
+                    dataSource: DataSource, isFirstResource: Boolean
+                ): Boolean {
+                    if (anpassen && resource.intrinsicWidth > 0 && resource.intrinsicHeight > 0) {
+                        setCoverHoehe(artworkHoehe(resource.intrinsicWidth, resource.intrinsicHeight))
+                    }
+                    return false
+                }
+            })
+            .into(binding.coverImage)
+    }
+
+    /** Höhe passend zum Seitenverhältnis, begrenzt auf 40 % Breite bis 80 % Bildschirmhöhe. */
+    private fun artworkHoehe(w: Int, h: Int): Int {
+        val hoehe = (displayBreite.toLong() * h / w).toInt()
+        val min = (displayBreite * 0.4f).toInt()
+        val max = (resources.displayMetrics.heightPixels * 0.8f).toInt()
+        return hoehe.coerceIn(min, max)
+    }
+
+    /** Setzt AppBar- und Bildhöhe (nur Hochformat, im Querformat passiert nichts). */
+    private fun setCoverHoehe(hoehe: Int) {
+        val appBar = binding.appBarLayout ?: return
+        if (hoehe == coverHoehe) return
+        coverHoehe = hoehe
+        appBar.updateLayoutParams { height = hoehe }
+        binding.coverImage.updateLayoutParams { height = hoehe }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val ep = currentEpisode ?: return
+        if (coverShowsArtwork != useArtwork()) loadCover(ep)
+    }
+
+    companion object {
+        const val PREF_SHOW_ARTWORK = "show_artwork"
     }
 }

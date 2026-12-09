@@ -68,4 +68,25 @@
     <string name="pref_datasource_title">Datenquelle</string>
     <string name="pref_datasource_summary">Ein Teil der angezeigten Daten basiert auf dreimetadaten.de.\n\nDie Daten werden von uns aufbereitet und über eigene Server bereitgestellt.\n\nDie Inhalte und Datensätze von dreimetadaten.de (ausgenommen Coverbilder und Beschreibungstexte) stehen unter der CC BY 4.0 Lizenz. Tippen zum Öffnen der Lizenz.</string>
     <string name="copyright_notice_abt">„Die drei ???“ ist eine eingetragene Marke der Franckh-Kosmos Verlags-GmbH &amp; Co. KG, Stuttgart.\n\nDiese App steht in keiner Verbindung zu Kosmos, Europa oder den an der Produktion Beteiligten.\n\nAlle Marken, Logos und Bilder gehören ihren jeweiligen Eigentümern (© Kosmos, Europa, Studios Hamburg, USM, Random House).</string>
+
+    <string name="pref_category_display">Darstellung</string>
+    <string name="pref_fab_hide_title">Buttons beim Scrollen ausblenden</string>
+    <string name="pref_fab_hide_summary">Blendet „Folge auswählen“ und „Filter“ beim Runterscrollen aus</string>
+
+    <string name="pref_show_artwork_title">Artwork statt Cover anzeigen</string>
+    <string name="pref_show_artwork_summary">Zeigt das Artwork der Folge an, sofern vorhanden – sonst das Cover</string>
+
+    <string name="pref_ignore_cutout_title">Kamera-Aussparung ignorieren</string>
+    <string name="pref_ignore_cutout_summary">Inhalte beginnen direkt am Bildschirmrand, auch wenn die Kamera etwas verdeckt. Hilfreich bei Darstellungsfehlern auf einzelnen Geräten.</string>
+
+    <string name="no_app_found">Keine App für diese Aktion gefunden</string>
+    <string name="no_mail_app">Keine Mail-App gefunden – die Adresse contact@citroncode.com wurde kopiert</string>
+
+    <string name="pref_feedback_category">Feedback</string>
+    <string name="pref_rate_app_title">App bewerten</string>
+    <string name="pref_rate_app_summary">Gefällt dir die App? Bewerte sie bei Google Play</string>
+    <string name="pref_report_bug_title">Fehler melden</string>
+    <string name="pref_report_bug_summary">Etwas funktioniert nicht? Sag uns Bescheid</string>
+    <string name="pref_suggest_idea_title">Verbesserung vorschlagen</string>
+    <string name="pref_suggest_idea_summary">Teile deine Ideen und Anregungen mit uns</string>
 </resources>

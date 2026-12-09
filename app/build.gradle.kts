@@ -19,8 +19,8 @@ android {
         applicationId = "de.msdevs.einschlafhilfe"
         minSdk = 30
         targetSdk = 37
-        versionCode = 56
-        versionName = "6.3"
+        versionCode = 57
+        versionName = "6.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -59,6 +59,7 @@ android {
 
 dependencies {
     implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation("androidx.browser:browser:1.10.0")
     implementation("androidx.constraintlayout:constraintlayout:2.2.2")
     implementation("com.google.android.material:material:1.14.0")
     implementation("com.github.bumptech.glide:glide:5.0.10")

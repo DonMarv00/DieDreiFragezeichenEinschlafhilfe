@@ -118,8 +118,11 @@ class EpisodeRepository(context: Context) {
     }
 
     /** Die IDs des aktuellen Vorrats – für Glide-Preload der Cover. */
-    suspend fun vorratCoverUrls(): List<String> = withContext(Dispatchers.IO) {
-        dao.getUpcoming().mapNotNull { dao.getById(it.episodeId)?.coverUrl }
+    suspend fun vorratCoverUrls(useArtwork: Boolean = false): List<String> = withContext(Dispatchers.IO) {
+        dao.getUpcoming().mapNotNull { u ->
+            val ep = dao.getById(u.episodeId) ?: return@mapNotNull null
+            if (useArtwork) ep.artwork ?: ep.coverUrl else ep.coverUrl
+        }
     }
 
     fun setActiveFilter(id: String) { prefs.activeFilterId = id }

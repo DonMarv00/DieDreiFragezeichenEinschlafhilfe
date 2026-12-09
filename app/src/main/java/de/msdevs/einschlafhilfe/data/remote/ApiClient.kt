@@ -86,6 +86,7 @@ class ApiClient(
             coverUrl = (links?.cover
                 ?: links?.coverDreifragezeichen
                 ?: links?.coverItunes).https(),
+            artwork = links?.artwork.https(),
             dreifragezeichenUrl = links?.dreifragezeichen.https(),
             spotifyUrl = links?.spotify.https(),
             appleMusicUrl = links?.appleMusic.https(),

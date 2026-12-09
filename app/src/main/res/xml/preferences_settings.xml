@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:android="http://schemas.android.com/apk/res/android">
 
     <PreferenceCategory
         app:title="@string/pref_category_playback"
@@ -12,6 +13,64 @@
             app:iconSpaceReserved="false" />
 
     </PreferenceCategory>
+
+    <PreferenceCategory
+        app:title="@string/pref_category_display"
+        app:iconSpaceReserved="false">
+
+        <SwitchPreferenceCompat
+            app:key="fab_hide_on_scroll"
+            app:widgetLayout="@layout/layout_material_switch"
+            app:title="@string/pref_fab_hide_title"
+            app:summary="@string/pref_fab_hide_summary"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            app:key="show_artwork"
+            app:widgetLayout="@layout/layout_material_switch"
+            app:title="@string/pref_show_artwork_title"
+            app:summary="@string/pref_show_artwork_summary"
+            app:defaultValue="false"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            app:key="ignore_cutout"
+            app:widgetLayout="@layout/layout_material_switch"
+            app:title="@string/pref_ignore_cutout_title"
+            app:summary="@string/pref_ignore_cutout_summary"
+            app:defaultValue="false"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="category_feedback"
+        app:iconSpaceReserved="false"
+        app:title="@string/pref_feedback_category">
+
+        <Preference
+            app:icon="@drawable/ic_star"
+            app:iconSpaceReserved="true"
+            app:key="pref_rate_app"
+            app:title="@string/pref_rate_app_title"
+            app:summary="@string/pref_rate_app_summary" />
+
+        <Preference
+            app:iconSpaceReserved="true"
+            app:icon="@drawable/ic_bug"
+            app:key="pref_report_bug"
+            app:title="@string/pref_report_bug_title"
+            app:summary="@string/pref_report_bug_summary" />
+
+        <Preference
+            app:key="pref_suggest_idea"
+            app:iconSpaceReserved="true"
+            app:icon="@drawable/ic_idea"
+            app:title="@string/pref_suggest_idea_title"
+            app:summary="@string/pref_suggest_idea_summary" />
+
+    </PreferenceCategory>
+
 
     <PreferenceCategory
         app:title="@string/pref_category_privacy"
