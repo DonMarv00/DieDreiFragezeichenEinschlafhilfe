@@ -341,7 +341,16 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Insets / Collapsing ----------
 
-    private val displayBreite get() = resources.displayMetrics.widthPixels
+    // Fenster- statt Bildschirmgröße: wichtig für geteilten Bildschirm, Fenstermodus und Foldables
+    private val displayBreite get() = windowManager.currentWindowMetrics.bounds.width()
+    private val fensterHoehe get() = windowManager.currentWindowMetrics.bounds.height()
+
+    /** Höhe für quadratische Cover: Fensterbreite, auf Tablets im Hochformat begrenzt (res/values-sw600dp-port). */
+    private val coverBasisHoehe: Int
+        get() {
+            val maxAnteil = resources.getFraction(R.fraction.cover_max_hoehe, 1, 1)
+            return minOf(displayBreite, (fensterHoehe * maxAnteil).toInt())
+        }
 
     private fun setupCoverInsets() {
         if (isLandscapeLayout) {
@@ -350,7 +359,7 @@ class MainActivity : AppCompatActivity() {
         }
         // ---- Hochformat: unverändert ----
         val appBarLayout = binding.appBarLayout!!
-        coverHoehe = displayBreite
+        coverHoehe = coverBasisHoehe      // vorher: displayBreite
         appBarLayout.updateLayoutParams { height = coverHoehe }      // vorher displayBreite
         binding.coverImage.updateLayoutParams {
             width = displayBreite                                     // Breite bleibt!
@@ -495,7 +504,7 @@ class MainActivity : AppCompatActivity() {
 
         // Nur Artworks im Hochformat bekommen ihre echte Höhe, Cover bleiben quadratisch
         val anpassen = artwork && ep.artwork != null && !isLandscapeLayout
-        if (!anpassen) setCoverHoehe(displayBreite)
+        if (!anpassen) setCoverHoehe(coverBasisHoehe)
 
         Glide.with(this)
             .load(url)
@@ -506,7 +515,7 @@ class MainActivity : AppCompatActivity() {
                     target: Target<Drawable>, isFirstResource: Boolean
                 ): Boolean {
                     // Artwork nicht ladbar -> Fallback aufs Cover -> wieder quadratisch
-                    if (anpassen) setCoverHoehe(displayBreite)
+                    if (anpassen) setCoverHoehe(coverBasisHoehe)
                     return false
                 }
 
@@ -526,8 +535,9 @@ class MainActivity : AppCompatActivity() {
     /** Höhe passend zum Seitenverhältnis, begrenzt auf 40 % Breite bis 80 % Bildschirmhöhe. */
     private fun artworkHoehe(w: Int, h: Int): Int {
         val hoehe = (displayBreite.toLong() * h / w).toInt()
-        val min = (displayBreite * 0.4f).toInt()
-        val max = (resources.displayMetrics.heightPixels * 0.8f).toInt()
+        val maxAnteil = minOf(0.8f, resources.getFraction(R.fraction.cover_max_hoehe, 1, 1))
+        val max = (fensterHoehe * maxAnteil).toInt()
+        val min = (displayBreite * 0.4f).toInt().coerceAtMost(max)
         return hoehe.coerceIn(min, max)
     }
 

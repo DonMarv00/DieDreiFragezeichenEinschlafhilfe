@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tablet im Hochformat: Cover nimmt höchstens die Hälfte der Höhe ein -->
+    <fraction name="cover_max_hoehe">50%</fraction>
+</resources>

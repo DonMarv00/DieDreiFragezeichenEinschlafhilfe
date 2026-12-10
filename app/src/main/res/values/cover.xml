@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Max. Höhe des Cover-Bereichs im Hochformat, relativ zur Fensterhöhe.
+         Handy: 100 % -> Cover bleibt wie bisher quadratisch in voller Breite. -->
+    <fraction name="cover_max_hoehe">100%</fraction>
+</resources>
