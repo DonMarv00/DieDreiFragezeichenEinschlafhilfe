@@ -27,11 +27,20 @@
             app:iconSpaceReserved="false" />
 
         <SwitchPreferenceCompat
+            app:key="load_covers"
+            app:widgetLayout="@layout/layout_material_switch"
+            app:title="@string/pref_load_covers_title"
+            app:summary="@string/pref_load_covers_summary"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
             app:key="show_artwork"
             app:widgetLayout="@layout/layout_material_switch"
             app:title="@string/pref_show_artwork_title"
             app:summary="@string/pref_show_artwork_summary"
             app:defaultValue="false"
+            app:dependency="load_covers"
             app:iconSpaceReserved="false" />
 
         <SwitchPreferenceCompat

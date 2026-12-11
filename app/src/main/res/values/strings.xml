@@ -92,4 +92,10 @@
 
     <string name="review_thanks_message">Danke, dass du dir die Zeit für eine Bewertung genommen hast — das hilft uns sehr.</string>
     <string name="play_content_description">Folge abspielen</string>
+
+    <string name="pref_load_covers_title">Cover laden</string>
+    <string name="pref_load_covers_summary">Aus: Folgen werden ohne Bild angezeigt, Titel und Play-Button stehen in der Leiste oben</string>
+
+    <string name="dialog_retry">Erneut versuchen</string>
+    <string name="dialog_close_app">App schließen</string>
 </resources>

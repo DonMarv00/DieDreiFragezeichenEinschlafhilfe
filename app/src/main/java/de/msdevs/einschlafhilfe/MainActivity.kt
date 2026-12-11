@@ -1,10 +1,12 @@
 package de.msdevs.einschlafhilfe
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -45,6 +47,8 @@ import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
 import de.msdevs.einschlafhilfe.utils.CustomTab
 import kotlin.coroutines.cancellation.CancellationException
+import com.google.android.material.appbar.AppBarLayout
+import de.msdevs.einschlafhilfe.utils.ScreenshotHandler
 
 class MainActivity : AppCompatActivity() {
 
@@ -83,9 +87,19 @@ class MainActivity : AppCompatActivity() {
      Copyright 2017 - 2026 by Marvin Stelter
     */
 
+    // Ohne Cover: feste Toolbar, kein Header, nichts klappt ein (wird beim Start festgelegt)
+    private var ohneCover = false
+
+    private fun coversLaden(): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(this)
+            .getBoolean(PREF_LOAD_COVERS, true)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        ScreenshotHandler.disableScreenshots(this)
+
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -98,9 +112,13 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.getInsetsController(window, window.decorView)
             .isAppearanceLightStatusBars = false
 
+
+        ohneCover = !coversLaden()
+
         setupCoverInsets()
         setupCollapsingFade()
         setupFabInsets()
+        if (ohneCover) setupOhneCover()
 
         binding.recyclerLinks.layoutManager = LinearLayoutManager(this)
 
@@ -175,7 +193,8 @@ class MainActivity : AppCompatActivity() {
             if (loading) View.VISIBLE else View.GONE
         val contentVis = if (loading)View.INVISIBLE else View.VISIBLE
         binding.appBarLayout?.visibility = contentVis
-        if (isLandscapeLayout) binding.coverImage.visibility = contentVis
+        // Ohne Cover bleibt das Bild ausgeblendet (sonst taucht es im Querformat nach dem Laden wieder auf)
+        if (isLandscapeLayout && !ohneCover) binding.coverImage.visibility = contentVis
         binding.nestedScrollView.visibility = contentVis
     }
 
@@ -185,17 +204,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     private suspend fun preloadCovers() {
+        if (ohneCover) return   // Cover aus -> nichts vorladen
         val urls = repo.vorratCoverUrls(useArtwork())
         withContext(Dispatchers.Main) {
             urls.forEach { Glide.with(this@MainActivity).load(it).preload() }
         }
     }
 
+    /**
+     * Kein Netz und keine gespeicherten Folgen: Nur der schwarze Hintergrund bleibt sichtbar,
+     * der Dialog lässt sich nicht wegklicken – entweder erneut versuchen oder App schließen.
+     */
     private fun showNoInternet() {
+        // Alles ausblenden, nur der schwarze Root-Hintergrund bleibt
+        val root = binding.root as ViewGroup
+        for (i in 0 until root.childCount) root.getChildAt(i).visibility = View.GONE
+
         MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.no_internet_title))
             .setMessage(getString(R.string.no_internet_message))
-            .setPositiveButton(getString(R.string.dialog_ok), null)
+            .setCancelable(false)
+            .setPositiveButton(getString(R.string.dialog_retry)) { _, _ ->
+                // Activity sauber neu aufbauen -> startet den Ladevorgang von vorn
+                recreate()
+            }
+            .setNegativeButton(getString(R.string.dialog_close_app)) { _, _ ->
+                finishAffinity()
+            }
             .show()
     }
 
@@ -228,6 +263,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             ep.titel
         }
+        // Ohne Cover steht der Titel dauerhaft in der Toolbar
+        if (ohneCover) toolbar.title = collapsedTitle
 
         binding.textJahr.text = ep.jahr?.toString() ?: getString(R.string.value_none)
         binding.textDauer.text = getString(R.string.dauer_minuten, ep.dauerMs / 60000)
@@ -294,7 +331,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openUrl(url: String) {
-        startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        } catch (e: ActivityNotFoundException) {
+            // Keine App installiert, die den Link öffnen kann -> kein Absturz
+            Toast.makeText(this, R.string.no_app_found, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun showProviderChooser(ep: Episode) {
@@ -369,7 +411,10 @@ class MainActivity : AppCompatActivity() {
             val statusBarHeight = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
             binding.statusBarPlaceholder.updateLayoutParams { height = statusBarHeight }
             appBarLayout.updatePadding(top = statusBarHeight)
-            appBarLayout.updateLayoutParams { height = coverHoehe }      // vorher displayBreite
+            // Ohne Cover: AppBar nur so hoch wie Statusleiste + Toolbar
+            appBarLayout.updateLayoutParams {
+                height = if (ohneCover) statusBarHeight + toolbar.layoutParams.height else coverHoehe
+            }
             (binding.coverImage.layoutParams as ViewGroup.MarginLayoutParams).apply {
                 topMargin = -statusBarHeight
                 binding.coverImage.layoutParams = this
@@ -386,20 +431,29 @@ class MainActivity : AppCompatActivity() {
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             binding.statusBarPlaceholder.updateLayoutParams { height = statusBarHeight }
-            // Nur rechts einrücken (Navigationsleiste/Notch auf der Inhaltsseite).
-            // Links bleibt 0 -> das Cover geht bis an den Rand, auch unter die Kamera.
+            // Links 0: mit Cover geht das Cover bis an den Rand, ohne Cover die Toolbar.
             root.updatePadding(left = 0, right = seiten.right)
-            // Inhalt startet direkt unter der Statusleiste – keine leere Toolbar-Zeile mehr
-            binding.nestedScrollView.updatePadding(top = statusBarHeight)
+            if (ohneCover) {
+                // Ohne Cover beginnt der Inhalt links am Rand -> Titel und Inhalt weichen Kamera/Navigationsleiste aus
+                toolbar.updatePadding(left = seiten.left)
+                binding.nestedScrollView.updatePadding(left = seiten.left)
+            }
+            // Mit Cover: Inhalt direkt unter der Statusleiste (Toolbar blendet erst beim Scrollen ein).
+            // Ohne Cover ist die Toolbar immer da -> Inhalt beginnt darunter.
+            binding.nestedScrollView.updatePadding(
+                top = statusBarHeight + if (ohneCover) toolbar.layoutParams.height else 0
+            )
             insets
         }
     }
 
     private fun setupCollapsingFade() {
-        // Querformat: Toolbar + Statusleiste schwarz, Hochformat wie bisher
-        val scrimColor = if (isLandscapeLayout) android.graphics.Color.BLACK
+        // Schwarz nur im Querformat MIT Cover. Sonst (Hochformat, Tablet-Hochformat,
+        // Querformat ohne Cover) Primärfarbe wie bisher.
+        val schwarz = isLandscapeLayout && !ohneCover
+        val scrimColor = if (schwarz) android.graphics.Color.BLACK
         else ContextCompat.getColor(this, R.color.colorPrimary)
-        val scrimColorDark = if (isLandscapeLayout) android.graphics.Color.BLACK
+        val scrimColorDark = if (schwarz) android.graphics.Color.BLACK
         else ContextCompat.getColor(this, R.color.colorPrimaryDark)
         toolbarBg = scrimColor.toDrawable().apply { alpha = 0 }
         toolbar.background = toolbarBg
@@ -423,6 +477,7 @@ class MainActivity : AppCompatActivity() {
         // ---- Hochformat: unverändert ----
         binding.appBarLayout!!.addOnOffsetChangedListener(
             com.google.android.material.appbar.AppBarLayout.OnOffsetChangedListener { appBar, verticalOffset ->
+                if (ohneCover) return@OnOffsetChangedListener   // Ohne Cover klappt nichts ein
                 val range = appBar.totalScrollRange
                 if (range == 0) return@OnOffsetChangedListener
                 val scrolled = -verticalOffset
@@ -455,6 +510,7 @@ class MainActivity : AppCompatActivity() {
      * die Toolbar (Titel + Play) blendet in der zweiten Hälfte ein und ersetzt ihn.
      */
     private fun updateLandscapeCollapse(scrollY: Int) {
+        if (ohneCover) return   // Ohne Cover: Toolbar fest, Header ausgeblendet
         val header = binding.headerInfo
         if (header.height == 0) return
         val start = (binding.contentContainer.top + header.top - binding.nestedScrollView.paddingTop).toFloat()
@@ -498,6 +554,7 @@ class MainActivity : AppCompatActivity() {
             .getBoolean(PREF_SHOW_ARTWORK, false)
 
     private fun loadCover(ep: Episode) {
+        if (ohneCover) return   // Cover aus -> kein Bild laden
         val artwork = useArtwork()
         coverShowsArtwork = artwork
         val url = if (artwork) ep.artwork ?: ep.coverUrl else ep.coverUrl
@@ -550,13 +607,47 @@ class MainActivity : AppCompatActivity() {
         binding.coverImage.updateLayoutParams { height = hoehe }
     }
 
+    /** Ohne Cover: Toolbar dauerhaft sichtbar mit Titel + Play, Header weg, nichts klappt ein. */
+    private fun setupOhneCover() {
+        binding.coverImage.visibility = View.GONE
+        binding.headerInfo.visibility = View.GONE
+
+        toolbarBg.alpha = 255
+        statusBg.alpha = 255
+        toolbar.alpha = 1f
+        toolbar.visibility = View.VISIBLE
+        isCollapsed = true   // -> Play-Button im Toolbar-Menü sichtbar
+
+        // Hochformat: AppBar scrollt nicht mehr mit (gibt es im Querformat nicht)
+        binding.collapsingToolbar?.let { ct ->
+            ct.updateLayoutParams<AppBarLayout.LayoutParams> { scrollFlags = 0 }
+            // Alles außer der Toolbar ausblenden (Cover + Verlauf). Der Verlauf ist sonst
+            // höher als die Toolbar und dunkelt die Statusleiste ab.
+            for (i in 0 until ct.childCount) {
+                val child = ct.getChildAt(i)
+                if (child !== toolbar) child.visibility = View.GONE
+            }
+        }
+        // Hochformat: Die AppBar liegt (mit Schatten) über dem Statusleisten-Platzhalter
+        // und verdeckt ihn -> Statusleisten-Farbe direkt als AppBar-Hintergrund setzen
+        binding.appBarLayout?.background =
+            ContextCompat.getColor(this, R.color.colorPrimaryDark).toDrawable()
+    }
+
     override fun onResume() {
         super.onResume()
+        // Cover-Einstellung geändert? Dann Screen im passenden Modus neu aufbauen.
+        // (ohneCover müsste immer das Gegenteil von coversLaden() sein – sind beide gleich, wurde umgeschaltet)
+        if (ohneCover == coversLaden()) {
+            recreate()
+            return
+        }
         val ep = currentEpisode ?: return
         if (coverShowsArtwork != useArtwork()) loadCover(ep)
     }
 
     companion object {
         const val PREF_SHOW_ARTWORK = "show_artwork"
+        const val PREF_LOAD_COVERS = "load_covers"
     }
 }

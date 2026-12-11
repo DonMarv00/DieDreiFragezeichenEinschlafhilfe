@@ -19,8 +19,8 @@ android {
         applicationId = "de.msdevs.einschlafhilfe"
         minSdk = 30
         targetSdk = 37
-        versionCode = 57
-        versionName = "6.4"
+        versionCode = 58
+        versionName = "6.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
